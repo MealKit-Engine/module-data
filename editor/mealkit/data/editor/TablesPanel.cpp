@@ -1,4 +1,4 @@
-#include "mealkit/editor/TablesPanel.h"
+#include "mealkit/data/editor/TablesPanel.h"
 
 #include "mealkit/core/Log.h"
 #include "mealkit/editor/FieldEditor.h"
