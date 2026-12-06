@@ -235,6 +235,29 @@ void TablesPanel::drawContent(int which, void* owner, bool editing) {
     });
 }
 
+bool TablesPanel::drawSelectedRow(int which, bool editing) {
+    (void)editing;
+    if (which < 0 || which >= docCount()) return false;
+    Doc& doc = m_docs[static_cast<size_t>(which)];
+    data::TableData& t = doc.data;
+    if (!t.rowType || doc.selected < 0 || doc.selected >= static_cast<int>(t.rows.size())) return false;
+    ImGui::TextUnformatted(t.ids[static_cast<size_t>(doc.selected)].c_str());
+    FieldContext context{&m_index};
+    ImGui::PushID(which);
+    if (drawFields(*t.rowType, t.rows[static_cast<size_t>(doc.selected)].data(), &context)) {
+        doc.dirty = true;
+        if ((doc.info.flags & reflect::kTableView) != 0) doc.viewChanged = true;
+        doc.undo.mark();
+    }
+    ImGui::PopID();
+    doc.undo.settle(ImGui::IsAnyItemActive(), [&] {
+        data::TableText now;
+        data::tableToText(doc.data, now);
+        return now;
+    });
+    return true;
+}
+
 void TablesPanel::revertDoc(int which) {
     Doc& doc = m_docs[static_cast<size_t>(which)];
     UndoStack<data::TableText> history = doc.undo;
@@ -465,7 +488,7 @@ void TablesPanel::drawDoc(Doc& doc, void* owner, bool editing) {
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort | ImGuiHoveredFlags_AllowWhenDisabled))
         ImGui::SetTooltip("%s", tr("Multiplies the number cells of the selected range (click a cell, shift+click another) by the percent. Other cells are left alone"));
     const bool rowSelected = doc.selected >= 0 && doc.selected < static_cast<int>(t.rows.size());
-    const f32 detailHeight = rowSelected ? ImGui::GetContentRegionAvail().y * 0.35f : 0.0f;
+    const f32 detailHeight = rowSelected && m_rowPane ? ImGui::GetContentRegionAvail().y * 0.35f : 0.0f;
     const int columns = 2 + static_cast<int>(doc.columns.size());
     const ImGuiTableFlags flags = ImGuiTableFlags_ScrollX | ImGuiTableFlags_ScrollY | ImGuiTableFlags_Resizable |
                                   ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_SizingFixedFit |
@@ -630,6 +653,7 @@ void TablesPanel::drawDoc(Doc& doc, void* owner, bool editing) {
                 doc.anchorRow = doc.focusRow = row;
                 doc.anchorCol = doc.focusCol = col;
             }
+            doc.selected = row; // the row of the clicked cell is the chosen one (its fields in the row pane or the inspector)
         };
         std::vector<FieldLabel> attributes; // ranges, units and pickers of top-level fields also apply in cells
         for (const std::string& c : doc.columns) {
@@ -732,7 +756,7 @@ void TablesPanel::drawDoc(Doc& doc, void* owner, bool editing) {
     }
     drawImportPreview(doc);
     // Long values are easier to edit in the chosen row's own list
-    if (rowSelected && doc.selected < static_cast<int>(t.rows.size())) {
+    if (m_rowPane && rowSelected && doc.selected < static_cast<int>(t.rows.size())) {
         if (ImGui::BeginChild("##rowDetail", ImVec2(0.0f, 0.0f), ImGuiChildFlags_Borders)) {
             ImGui::TextDisabled("%s", t.ids[static_cast<size_t>(doc.selected)].c_str());
             if (drawFields(*t.rowType, t.rows[static_cast<size_t>(doc.selected)].data(), &context)) changed();

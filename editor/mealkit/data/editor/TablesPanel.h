@@ -26,6 +26,8 @@ public:
 
     // owner: window for file dialogs (Window::nativeHandle)
     void drawContent(int which, void* owner, bool editing) override;
+    bool drawSelectedRow(int which, bool editing) override;
+    void setRowPaneShown(bool shown) override { m_rowPane = shown; }
     int docCount() const override { return static_cast<int>(m_docs.size()); }
     std::string docName(int which) const override { return m_docs[static_cast<size_t>(which)].info.path; }
     bool docDirty(int which) const override { return m_docs[static_cast<size_t>(which)].dirty; }
@@ -91,6 +93,7 @@ private:
     f32 m_scalePercent = 10.0f;     // [Scale %]: change of the selected number cells in percent (+10 = 10% more, -20 = 20% less)
     bool m_scaleRequested = false;  // applied while drawing the cells, where the selected range is known
     bool m_sorted = false;
+    bool m_rowPane = true; // the chosen row's fields under the cells (off while the editor's inspector shows them)
 };
 
 } // namespace mealkit::editor
