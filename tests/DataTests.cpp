@@ -169,6 +169,29 @@ TEST_CASE(data, table_coedit) {
     TEST_CHECK(data::applyTableOp(t, data::replaceTableOp("f", copy)) && t.ids == copy.ids);
 }
 
+TEST_CASE(data, tuning_coedit) {
+    // A tuning file is the lines outside any row: set and unset ops from the difference give the other file
+    Pcg32 rng(11);
+    const auto pick = [&](u32 n) { return static_cast<u32>(rng.next() % n); };
+    const char* paths[] = {"speed", "gravity", "jump.height", "jump.count", "name", "tint.r"};
+    const auto random = [&] {
+        reflect::TextFields f;
+        for (const char* p : paths)
+            if (pick(2)) f.emplace_back(p, pick(4) ? std::to_string(pick(9)) : std::string());
+        return f;
+    };
+    const auto asMap = [](const reflect::TextFields& f) { return std::map<std::string, std::string>(f.begin(), f.end()); };
+    for (int round = 0; round < 200; ++round) {
+        reflect::TextFields before = random(), after = random(), now = before;
+        bool ok = true;
+        for (const auto& op : data::diffTuningOps("game.tuning", before, after)) ok = data::applyTuningOp(now, op) && ok;
+        TEST_CHECK(ok);
+        TEST_CHECK(asMap(now) == asMap(after));
+    }
+    reflect::TextFields f = {{"speed", "3"}, {"name", ""}};
+    TEST_CHECK(data::tuningFromDocText(data::tuningDocText(f)) == f);
+}
+
 TEST_CASE(data, tables) {
     const std::string dir = executableDirectory();
     // Files: writing and reading gives the same. Duplicate/invalid ids are dropped
