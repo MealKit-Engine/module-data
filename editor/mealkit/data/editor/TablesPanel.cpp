@@ -74,6 +74,7 @@ void TablesPanel::setProjectDirectory(const std::string& directory) {
         doc.path = backslashes(m_projectDir + "/" + assetFilePath(doc.name));
         if (doc.data.rowType) load(doc);
     }
+    m_texts.setProjectDirectory(directory);
 }
 
 void TablesPanel::setTables(const reflect::TableList* tables) {
@@ -130,7 +131,7 @@ void TablesPanel::syncDocs(const std::vector<reflect::TableInfo>& infos) {
         next.push_back(std::move(doc));
     }
     m_docs = std::move(next);
-    if (m_current >= static_cast<int>(m_docs.size())) m_current = 0;
+    if (m_current >= docCount()) m_current = 0;
     rebuildIndex();
 }
 
@@ -172,13 +173,13 @@ bool TablesPanel::saveAll(std::string* status) {
             ok = save(doc) && ok;
             if (status) *status = doc.status;
         }
-    return ok;
+    return m_texts.saveAll(status) && ok;
 }
 
 bool TablesPanel::dirty() const {
     for (const Doc& doc : m_docs)
         if (doc.dirty) return true;
-    return false;
+    return m_texts.dirty();
 }
 
 bool TablesPanel::takeViewTableChanged() {
@@ -218,6 +219,7 @@ void TablesPanel::collectProblems(std::vector<std::pair<int, std::string>>& out)
             collectRequired(*doc.data.rowType, doc.data.rows[i].data(), std::string(doc.name) + " " + doc.data.ids[i] + ": ", found);
         for (std::string& text : found) out.emplace_back(static_cast<int>(d), std::move(text));
     }
+    m_texts.collectProblems(static_cast<int>(m_docs.size()), out);
 }
 
 void TablesPanel::drawContent(int which, void* owner, bool editing) {
@@ -226,6 +228,7 @@ void TablesPanel::drawContent(int which, void* owner, bool editing) {
         return;
     }
     m_current = which;
+    if (isText(which)) return m_texts.draw(textOf(which), m_rowPane);
     Doc& doc = m_docs[static_cast<size_t>(which)];
     if (!doc.data.rowType) {
         ImGui::TextDisabled("%s", tr("Waiting for the game code (values are kept)."));
@@ -243,6 +246,7 @@ void TablesPanel::drawContent(int which, void* owner, bool editing) {
 bool TablesPanel::drawSelectedRow(int which, bool editing) {
     (void)editing;
     if (which < 0 || which >= docCount()) return false;
+    if (isText(which)) return m_texts.drawSelectedRow(textOf(which));
     Doc& doc = m_docs[static_cast<size_t>(which)];
     data::TableData& t = doc.data;
     if (!t.rowType || doc.selected < 0 || doc.selected >= static_cast<int>(t.rows.size())) return false;
@@ -265,6 +269,7 @@ bool TablesPanel::drawSelectedRow(int which, bool editing) {
 }
 
 void TablesPanel::revertDoc(int which) {
+    if (isText(which)) return m_texts.revert(textOf(which));
     Doc& doc = m_docs[static_cast<size_t>(which)];
     TableUndo history = doc.undo;
     load(doc);
@@ -274,6 +279,7 @@ void TablesPanel::revertDoc(int which) {
 
 void TablesPanel::step(int which, bool back) {
     if (which < 0 || which >= docCount()) return;
+    if (isText(which)) return m_texts.step(textOf(which), back);
     Doc& doc = m_docs[static_cast<size_t>(which)];
     data::TableText text;
     if (!doc.data.rowType || !doc.undo.step(back, text)) return;
